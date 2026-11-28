@@ -10,7 +10,7 @@ def new_case(data, user):
 
 def new_run(case_id, data, user):
     with engine.begin() as db:
-        run = runs.enqueue(db, case_id, data.parameter, user["username"])
+        run = runs.enqueue(db, case_id, data.parameter, data.urgent, user["username"])
     try:
         cache.lpush("workbench:wake", str(run["id"]))
         cache.ltrim("workbench:wake", 0, 99)

@@ -7,7 +7,7 @@ import { el } from "../utils/dom.js";
 import { time } from "../utils/format.js";
 
 export async function overview(config) {
-  const [cases, runs, audit] = await Promise.all([api.cases(), api.runs(), api.audit()]);
+  const [cases, runs, audit, usage] = await Promise.all([api.cases(), api.runs(), api.audit(), api.quotaUsage()]);
   const latest = runs[0];
   return el("div", {class: "page overview"},
     pageHeading(config.modules[0], config.team, el("a", {class: "button", href: "#cases"}, config.modules[1])),
@@ -21,6 +21,10 @@ export async function overview(config) {
         el("div", {class: "stack"}, status(latest.status), el("strong", {}, latest.case_title),
           el("a", {href: `#runs/${latest.id}`}, "查看执行进度")) :
         empty("选择演示资料并提交执行，此处会显示处理进度。"))),
+    section("今日点验额度", usage.length ?
+      table(["片区", "已扣", "普通可用", "急查可用"], usage.map(item =>
+        [item.district, item.used, item.normal_available, item.urgent_available]), "今日点验额度") :
+      empty("暂无片区额度记录。")),
     section("操作记录", audit.length ?
       table(["动作", "账号", "对象编号", "时间"], audit.slice(0, 8).map(item =>
         [Actions[item.action] || item.action, item.actor, item.entity_id, time(item.created_at)]), "审计操作记录") :

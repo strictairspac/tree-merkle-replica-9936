@@ -5,6 +5,7 @@ from src.utils.serial import canonical_json
 
 class CaseInput(BaseModel):
     title: str = Field(min_length=2, max_length=120)
+    district: str = Field(min_length=2, max_length=64)
     description: str = Field(default="", max_length=420)
     payload: dict
 
@@ -14,6 +15,13 @@ class CaseInput(BaseModel):
         if len(title.strip()) < 2:
             raise ValueError("请输入至少两个字符的名称")
         return title.strip()
+
+    @field_validator("district")
+    @classmethod
+    def check_district(cls, district):
+        if len(district.strip()) < 2:
+            raise ValueError("请输入至少两个字符的片区名称")
+        return district.strip()
 
     @field_validator("payload")
     @classmethod

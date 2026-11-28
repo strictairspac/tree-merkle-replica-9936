@@ -17,6 +17,16 @@
 
 每个叶区间由固定键域推导，输入顺序不影响摘要。叶以按树号排序的规范 JSON 计算 SHA-256，两个子摘要带类型前缀合并为父摘要。只对摘要不同的叶逐键比较。构树会读完双方输入，比较摘要的计数仅表示已建树后的递归比对开销。演练使用同一应用中提供的两份快照，MySQL 保存记录与证据，不连真实主从，也不自动修复终端数据。
 
+## 每日点验额度
+
+雨后常要临时加急查。每个片区按自然日（东八区）结算点验额度，总额度中留一部分专供急查批次。每展开一个存在差异的树号区间扣一份额度，扣额与出单在同一事务生效；根摘要一致的批次不展开区间、不扣额。
+
+- 普通批次只能用总额度扣除急查预留后的部分，额度不足就等到次日零点自动重跑；急查批次可以用满总额度，有额度就能开跑。
+- 额度按片区独立结算，一个片区用尽不影响其他片区照常点验。
+- 扣减是带上限条件的原子更新，两批同时提交也不会把同一份额度扣成负数；扣额台账按批次唯一，中断恢复后重跑不会重复扣额。
+- 批次跨零点完成仍算开跑那天；等待中的批次到点后自动用新一天的额度重跑。
+- 批次详情可查到等待原因与实际扣额，`GET /quota/usage` 查看当日各片区用量，操作员用 `PUT /quota/policies/{district}` 调整每日额度与急查预留。
+
 ## 启动
 
 ```sh
@@ -35,7 +45,7 @@ docker compose up -d --build --wait
 
 | 登录名 | 角色 | 可执行操作 |
 |---|---|---|
-| operator | 资料操作员 | 登记业务资料、设置「每个叶区间包含的树号数（1–65536）」、提交、查看和下载结果 |
+| operator | 资料操作员 | 登记业务资料、设置「每个叶区间包含的树号数（1–65536）」、提交普通或加急批次、调整片区额度、查看和下载结果 |
 | reviewer | 业务复核员 | 查看执行证据、签署单次复核、下载交接单 |
 | viewer | 只读观察员 | 查看资料、执行结果及审计，下载证据 |
 
@@ -52,7 +62,7 @@ docker compose up -d --build --wait
 
 从 `backend/src/domain/scenario.py` 修改业务入口和演示口径，运行 `docker compose up -d --build --wait` 查看变更。数据库表结构在 `backend/src/models` 和 `backend/migrations`，输入模型在 `backend/src/schemas`。业务页和请求接口在 `frontend/src/pages`、`frontend/src/api`。资料、执行、复核三个工作流实体各有独立表和 API；场景输入及结果保留在所属资料和批次中。
 
-角色枚举在 `backend/src/constants/roles.py`、`frontend/src/constants/roles.js`，用于服务端访问控制、账号初始化、前端导航与签署。批次状态在 `backend/src/constants/job_state.py`、`frontend/src/constants/states.js`，用于队列、状态 API、状态标记与轮询。登记、提交、完成和签署事件写入审计表。
+角色枚举在 `backend/src/constants/roles.py`、`frontend/src/constants/roles.js`，用于服务端访问控制、账号初始化、前端导航与签署。批次状态在 `backend/src/constants/job_state.py`、`frontend/src/constants/states.js`，用于队列、状态 API、状态标记与轮询；`waiting` 表示等待片区额度。登记、提交、等待、完成和签署事件写入审计表。每日点验额度的规则与扣减在 `backend/src/services/quota.py`，额度表为 `district_policy`、`quota_usage`、`quota_ledger`。
 
 `COMPOSE_PROJECT_NAME` 设置栈名，`FRONTEND_PORT`、`BACKEND_PORT`、`DB_PORT` 设置端口。通过 `DB_PASSWORD`、`JWT_SECRET`、`DEMO_PASSWORD` 配置本地凭据。设置 `SEED_DEMO=false` 可关闭演示数据载入，此时数据库初始没有演示账号。数据库密码调整后，已有数据卷需在数据库内同步修改用户密码。
 

@@ -11,9 +11,12 @@ function queueForm(config, selected) {
     field(config.parameter_label, el("input", {
       name: "parameter", type: "number", min: 1, max: config.max_parameter, required: true, value: config.default_parameter,
     })),
+    field("加急点验", el("input", {name: "urgent", type: "checkbox"}), "雨后急查可动用片区预留额度。"),
     el("button", {type: "submit"}, "提交执行"), errorText());
   submit(form, async values => {
-    const run = await api.enqueue(selected.id, {parameter: Number(values.get("parameter"))});
+    const run = await api.enqueue(selected.id, {
+      parameter: Number(values.get("parameter")), urgent: values.get("urgent") === "on",
+    });
     navigate(`runs/${run.id}`);
   });
   return form;
@@ -23,6 +26,8 @@ function registration(config, selected) {
   const data = selected ? JSON.stringify(selected.payload, null, 2) : "{}";
   const form = el("form", {id: "case-form"},
     field("名称", el("input", {name: "title", required: true, minlength: 2, maxlength: 120, value: selected ? `${selected.title} · 复演` : ""})),
+    field("片区", el("input", {name: "district", required: true, minlength: 2, maxlength: 64, value: selected?.district || ""}),
+      "点验额度按片区每日结算。"),
     field("说明", el("input", {name: "description", maxlength: 420, value: selected?.description || ""})),
     field(`${config.unit}内容`, el("textarea", {name: "payload", spellcheck: "false", required: true, rows: 12}, data),
       selected ? "可以保留演示数据，也可以编辑 JSON 后保存。" : "输入业务 JSON。"),
@@ -34,7 +39,10 @@ function registration(config, selected) {
     } catch {
       throw new Error("资料 JSON 无法解析，请检查括号、引号和逗号");
     }
-    const entry = await api.createCase({title: values.get("title"), description: values.get("description"), payload});
+    const entry = await api.createCase({
+      title: values.get("title"), district: values.get("district"),
+      description: values.get("description"), payload,
+    });
     navigate(`cases/${entry.id}`);
   });
   return form;
@@ -46,8 +54,8 @@ export async function casesPage(config, user, route) {
   const operator = user.role === "operator";
   return el("div", {class: "page"},
     pageHeading(config.modules[1], `${config.unit} · ${config.fixture}`),
-    section("资料目录", cases.length ? table(["编号", "名称", "说明", "操作"], cases.map(item =>
-      [item.code, item.title, item.description,
+    section("资料目录", cases.length ? table(["编号", "名称", "片区", "说明", "操作"], cases.map(item =>
+      [item.code, item.title, item.district, item.description,
         el("a", {href: `#cases/${item.id}`, "aria-current": item.id === selected?.id ? "true" : null}, "选用")]), "资料目录") :
       empty("这里还没有资料。")),
     el("div", {class: "split case-split"},

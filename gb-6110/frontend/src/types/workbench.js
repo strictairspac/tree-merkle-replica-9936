@@ -1,6 +1,7 @@
 /**
- * @typedef {{id:number, code:string, title:string, description:string, payload:Object, created_by:string}} Case
- * @typedef {{id:number, case_id:number, case_title:string, status:string, parameter:number, result:Object|null}} Run
+ * @typedef {{id:number, code:string, title:string, district:string, description:string, payload:Object, created_by:string}} Case
+ * @typedef {{id:number, case_id:number, case_title:string, status:string, parameter:number, urgent:boolean,
+ *   wait_reason:string|null, quota_day:string|null, quota_cost:number|null, result:Object|null}} Run
  * @typedef {{run_id:number, actor:string, note:string, created_at:number}} Review
  */
 
